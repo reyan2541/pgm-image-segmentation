@@ -1,0 +1,98 @@
+"""Evaluate a trained U-Net checkpoint on a dataset split."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+from PIL import Image
+from tqdm import tqdm
+
+from project.config import CONFIG
+from project.data.dataset import build_dataloader
+from project.metrics.metrics import evaluate_batch, scores_from_confusion
+from project.unet.model import UNet
+from project.utils import count_parameters, ensure_dir, get_device, save_json, setup_logging, timer, torch_memory_mb
+from project.visualizations.plots import plot_confusion
+
+
+def _training_time_seconds() -> float:
+    history_path = CONFIG.results_dir / "unet_history.json"
+    if not history_path.exists():
+        return 0.0
+    with history_path.open("r", encoding="utf-8") as file:
+        history = json.load(file)
+    values = history.get("training_time_seconds", [0.0])
+    return float(values[0]) if values else 0.0
+
+
+def evaluate_unet(
+    checkpoint_path: Path | None = None,
+    split: str = "test",
+    save_predictions: bool = True,
+    allow_untrained: bool = False,
+) -> dict[str, float | list[float]]:
+    """Evaluate U-Net and optionally save predicted masks."""
+
+    setup_logging(CONFIG.results_dir / "logs" / "unet_eval.log")
+    device = get_device()
+    if checkpoint_path is None:
+        checkpoint_path = CONFIG.checkpoints_dir / "unet_best.pt"
+
+    model = UNet().to(device)
+    if checkpoint_path.exists():
+        checkpoint = torch.load(checkpoint_path, map_location=device)
+        model.load_state_dict(checkpoint["model_state"])
+    elif not allow_untrained:
+        raise FileNotFoundError(
+            f"U-Net checkpoint not found at {checkpoint_path}. Train with project.unet.train first."
+        )
+    model.eval()
+
+    loader = build_dataloader(split, shuffle=False)
+    confusion = np.zeros((CONFIG.num_classes, CONFIG.num_classes), dtype=np.int64)
+    prediction_dir = ensure_dir(CONFIG.predictions_dir / "unet" / split)
+
+    with timer() as elapsed:
+        with torch.no_grad():
+            for batch_idx, (images, masks) in enumerate(tqdm(loader, desc=f"U-Net {split}")):
+                images = images.to(device)
+                masks = masks.to(device)
+                logits = model(images)
+                predictions = torch.argmax(logits, dim=1)
+                confusion += evaluate_batch(predictions, masks)
+
+                if save_predictions:
+                    for item_idx, pred in enumerate(predictions.cpu().numpy().astype(np.uint8)):
+                        index = batch_idx * loader.batch_size + item_idx
+                        Image.fromarray(pred).save(prediction_dir / f"{index:04d}.png")
+
+    scores = scores_from_confusion(confusion).as_dict()
+    scores.update(
+        {
+            "inference_time_seconds": elapsed["seconds"],
+            "training_time_seconds": _training_time_seconds(),
+            "memory_mb": torch_memory_mb(),
+            "num_parameters": count_parameters(model),
+        }
+    )
+    np.save(CONFIG.results_dir / f"unet_{split}_confusion.npy", confusion)
+    plot_confusion(confusion, CONFIG.figures_dir / f"unet_{split}_confusion.png")
+    save_json(scores, CONFIG.results_dir / f"unet_{split}_metrics.json")
+    return scores
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--split", default="test", choices=["train", "val", "test"])
+    parser.add_argument("--allow-untrained", action="store_true")
+    args = parser.parse_args()
+    evaluate_unet(split=args.split, allow_untrained=args.allow_untrained)
+
+
+if __name__ == "__main__":
+    main()
+
