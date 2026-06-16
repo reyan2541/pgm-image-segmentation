@@ -55,13 +55,17 @@ def train_crf_rnn(
     checkpoint_path: Path | None = None,
     mean_field_iterations: int = 5,
     train_split: str = "train",
+    pretrained_backbone: bool = True,
 ) -> dict[str, list[float]]:
     """Train CRF-RNN and save the best validation checkpoint."""
 
     set_seed(CONFIG.seed)
     setup_logging(CONFIG.results_dir / "logs" / "crf_rnn_train.log")
     device = get_device()
-    model = CRFRNN(mean_field_iterations=mean_field_iterations).to(device)
+    model = CRFRNN(
+        mean_field_iterations=mean_field_iterations,
+        pretrained_backbone=pretrained_backbone,
+    ).to(device)
     criterion = nn.CrossEntropyLoss(ignore_index=CONFIG.ignore_index)
     optimizer = Adam(model.parameters(), lr=CONFIG.learning_rate)
     train_loader = build_dataloader(train_split)
@@ -117,11 +121,26 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=CONFIG.epochs)
     parser.add_argument("--mean-field-iterations", type=int, default=5)
     parser.add_argument("--train-split", default="train")
+    backbone = parser.add_mutually_exclusive_group()
+    backbone.add_argument(
+        "--pretrained-backbone",
+        dest="pretrained_backbone",
+        action="store_true",
+        help="Use an ImageNet-pretrained ResNet18 unary backbone (default).",
+    )
+    backbone.add_argument(
+        "--no-pretrained-backbone",
+        dest="pretrained_backbone",
+        action="store_false",
+        help="Train the ResNet18 unary backbone from scratch.",
+    )
+    parser.set_defaults(pretrained_backbone=True)
     args = parser.parse_args()
     train_crf_rnn(
         epochs=args.epochs,
         mean_field_iterations=args.mean_field_iterations,
         train_split=args.train_split,
+        pretrained_backbone=args.pretrained_backbone,
     )
 
 
