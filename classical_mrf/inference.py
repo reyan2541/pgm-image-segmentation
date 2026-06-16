@@ -42,8 +42,8 @@ def _resize_mask(mask: np.ndarray, size: int) -> np.ndarray:
 def run_mrf_on_image(
     segmenter: MRFSegmenter,
     image: np.ndarray,
-    inference_size: int = 64,
-    bp_iterations: int = 5,
+    inference_size: int = 96,
+    bp_iterations: int = 8,
 ) -> BPResult:
     """Run MRF inference on one image.
 
@@ -80,10 +80,10 @@ def fit_mrf(
 
 def evaluate_mrf(
     split: str = "test",
-    smoothness_lambda: float = 0.8,
+    smoothness_lambda: float = 1.5,
     neighborhood: int = 4,
-    inference_size: int = 64,
-    bp_iterations: int = 5,
+    inference_size: int = 96,
+    bp_iterations: int = 8,
     train_split: str = "train",
 ) -> dict[str, float | list[float]]:
     """Evaluate the classical MRF baseline on a split."""
@@ -132,10 +132,10 @@ def evaluate_mrf(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", default="test", choices=["train", "val", "test"])
-    parser.add_argument("--lambda", dest="smoothness_lambda", type=float, default=0.8)
+    parser.add_argument("--lambda", dest="smoothness_lambda", type=float, default=1.5)
     parser.add_argument("--neighborhood", type=int, default=4, choices=[4, 8])
-    parser.add_argument("--inference-size", type=int, default=64)
-    parser.add_argument("--bp-iterations", type=int, default=5)
+    parser.add_argument("--inference-size", type=int, default=96)
+    parser.add_argument("--bp-iterations", type=int, default=8)
     parser.add_argument("--train-split", default="train")
     args = parser.parse_args()
     evaluate_mrf(

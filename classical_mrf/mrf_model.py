@@ -33,7 +33,7 @@ from project.config import CONFIG
 @dataclass
 class GaussianClassPrototype:
     mean: np.ndarray
-    var: np.ndarray
+    var: np.ndarray | None
     prior: float
 
 
@@ -43,17 +43,23 @@ class MRFSegmenter:
     def __init__(
         self,
         num_classes: int = CONFIG.num_classes,
-        smoothness_lambda: float = 0.8,
+        smoothness_lambda: float = 1.5,
         neighborhood: int = 4,
+        background_bias: float = 4.0,
     ) -> None:
         if neighborhood not in (4, 8):
             raise ValueError("neighborhood must be 4 or 8")
         self.num_classes = num_classes
         self.smoothness_lambda = smoothness_lambda
         self.neighborhood = neighborhood
+        # Energy subtracted from the background class: handcrafted-feature
+        # Gaussians over 21 classes over-predict objects, so a prior preference
+        # for background (the dominant label) sharply cuts false positives.
+        self.background_bias = background_bias
         self.prototypes: dict[int, GaussianClassPrototype] = {}
         self.global_mean: np.ndarray | None = None
-        self.global_var: np.ndarray | None = None
+        self.global_std: np.ndarray | None = None
+        self.tied_var: np.ndarray | None = None
 
     def fit(self, image_paths: list[Path], mask_paths: list[Path], max_pixels_per_class: int = 5000) -> None:
         """Estimate class-conditional Gaussian feature prototypes."""
@@ -81,21 +87,34 @@ class MRFSegmenter:
         if not all_features:
             raise ValueError("No labeled pixels found for MRF prototype fitting.")
 
+        # 1) Global standardization statistics (z-score) so RGB/HSV/LBP/Gabor
+        #    dimensions are on a comparable scale before the Gaussian model.
         stacked_all = np.concatenate(all_features, axis=0)
         self.global_mean = stacked_all.mean(axis=0)
-        self.global_var = stacked_all.var(axis=0) + 1e-4
+        self.global_std = stacked_all.std(axis=0) + 1e-6
         total_count = counts.sum()
 
+        # 2) Class means in standardized space + a pooled (tied) within-class
+        #    diagonal covariance. Tying the covariance removes the per-class
+        #    log|var| bias that previously let overfit rare-class Gaussians win.
+        pooled_var = np.zeros_like(self.global_mean)
+        pooled_count = 0.0
         for label in range(self.num_classes):
             if buckets[label]:
-                stacked = np.concatenate(buckets[label], axis=0)
-                mean = stacked.mean(axis=0)
-                var = stacked.var(axis=0) + 1e-4
+                stacked = (np.concatenate(buckets[label], axis=0) - self.global_mean) / self.global_std
+                mean_z = stacked.mean(axis=0)
+                n = stacked.shape[0]
+                pooled_var += stacked.var(axis=0) * n
+                pooled_count += n
             else:
-                mean = self.global_mean
-                var = self.global_var
+                mean_z = np.zeros_like(self.global_mean)
             prior = float((counts[label] + 1.0) / (total_count + self.num_classes))
-            self.prototypes[label] = GaussianClassPrototype(mean=mean, var=var, prior=prior)
+            # var is filled in below with the shared tied variance.
+            self.prototypes[label] = GaussianClassPrototype(mean=mean_z, var=None, prior=prior)
+
+        self.tied_var = (pooled_var / max(pooled_count, 1.0)) + 1e-2
+        for proto in self.prototypes.values():
+            proto.var = self.tied_var
 
     def unary_energies(self, image: np.ndarray) -> np.ndarray:
         """Compute unary energy phi_i(y_i) for each pixel and class."""
@@ -106,14 +125,20 @@ class MRFSegmenter:
         features = extract_features(image)
         h, w, d = features.shape
         flat = features.reshape(-1, d)
+        # Standardize with the training statistics before scoring.
+        flat = (flat - self.global_mean) / self.global_std
         energies = np.zeros((flat.shape[0], self.num_classes), dtype=np.float32)
 
         for label, prototype in self.prototypes.items():
-            # Diagonal Gaussian negative log likelihood plus class prior.
+            # Tied-covariance Gaussian negative log likelihood minus log prior.
+            # The shared variance makes this an LDA-style classifier: the
+            # log|var| term is constant across classes and is dropped.
             diff = flat - prototype.mean
-            nll = 0.5 * np.sum((diff**2) / prototype.var + np.log(prototype.var), axis=1)
+            nll = 0.5 * np.sum((diff**2) / self.tied_var, axis=1)
             energies[:, label] = nll - np.log(prototype.prior + 1e-8)
 
+        # Prior preference for the background class (index 0).
+        energies[:, 0] -= self.background_bias
         energies -= energies.min(axis=1, keepdims=True)
         return energies.reshape(h, w, self.num_classes)
 
