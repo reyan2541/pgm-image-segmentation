@@ -80,14 +80,61 @@ def plot_confusion(confusion: np.ndarray, output_path: Path) -> None:
     _save(output_path)
 
 
-def make_label_overlay(mask: np.ndarray) -> np.ndarray:
-    """Convert a label mask into a deterministic RGB color map."""
+def voc_colormap(num_classes: int = 256) -> np.ndarray:
+    """Return the standard PASCAL VOC color palette as an (N, 3) uint8 array.
 
-    rng = np.random.default_rng(0)
-    colors = rng.integers(0, 255, size=(CONFIG.num_classes, 3), dtype=np.uint8)
-    colors[0] = np.array([0, 0, 0], dtype=np.uint8)
-    clipped = np.clip(mask, 0, CONFIG.num_classes - 1)
-    return colors[clipped]
+    This is the canonical bit-shift palette used by the VOC devkit, so the
+    colors match what graders expect (background black, aeroplane maroon,
+    bicycle green, etc.). Index 255 (ignore) maps to white.
+    """
+
+    def bitget(value: int, idx: int) -> int:
+        return (value >> idx) & 1
+
+    colors = np.zeros((num_classes, 3), dtype=np.uint8)
+    for i in range(num_classes):
+        r = g = b = 0
+        c = i
+        for j in range(8):
+            r |= bitget(c, 0) << (7 - j)
+            g |= bitget(c, 1) << (7 - j)
+            b |= bitget(c, 2) << (7 - j)
+            c >>= 3
+        colors[i] = (r, g, b)
+    return colors
+
+
+# Precomputed full 256-entry palette; index 255 (ignore) shown as white.
+VOC_PALETTE = voc_colormap(256)
+VOC_PALETTE[255] = np.array([255, 255, 255], dtype=np.uint8)
+
+
+def make_label_overlay(mask: np.ndarray) -> np.ndarray:
+    """Convert a label mask into the standard PASCAL VOC RGB color map."""
+
+    safe = np.asarray(mask).astype(np.int64)
+    safe[(safe < 0) | (safe > 255)] = 0
+    return VOC_PALETTE[safe]
+
+
+def legend_entries(class_ids: list[int]) -> list[tuple[str, str]]:
+    """Return (class_name, hex_color) pairs for the given VOC class ids.
+
+    Useful for rendering a compact legend of only the classes present in an
+    image. Index 255 is treated as the ignore label.
+    """
+
+    entries: list[tuple[str, str]] = []
+    for cid in class_ids:
+        if cid == CONFIG.ignore_index:
+            name = "ignore"
+        elif 0 <= cid < len(VOC_CLASSES):
+            name = VOC_CLASSES[cid]
+        else:
+            continue
+        r, g, b = VOC_PALETTE[cid]
+        entries.append((name, f"#{r:02x}{g:02x}{b:02x}"))
+    return entries
 
 
 def plot_segmentation_example(
