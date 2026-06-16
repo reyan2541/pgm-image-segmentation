@@ -1,0 +1,311 @@
+\PassOptionsToPackage{table}{xcolor}
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{tikz}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\interpcard}[3]{%
+  \colorbox{greyrow}{\parbox[t][3.9cm][t]{0.9\linewidth}{%
+    \footnotesize\vspace{3pt}{\color{slate}\normalsize\bfseries #1}\\[3pt]
+    {\color{slate}\rule{1.4cm}{1pt}}\\[7pt]
+    {\color{greymed}Interpretability: \textbf{#2}}\\[7pt]
+    #3\vspace{3pt}}}}
+\graphicspath{{ppt_assets/}}
+
+% ----------------------------------------------------------------------------
+% Monochrome grey palette + single slate accent
+% ----------------------------------------------------------------------------
+\definecolor{charcoal}{HTML}{2B2B2B}
+\definecolor{greymed}{HTML}{5A5A5A}
+\definecolor{greymut}{HTML}{9E9E9E}
+\definecolor{greylight}{HTML}{E9E9E9}
+\definecolor{greyrow}{HTML}{F2F2F2}
+\definecolor{slate}{HTML}{33505F}
+
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=charcoal}
+\setbeamercolor{structure}{fg=slate}
+\setbeamercolor{frametitle}{fg=charcoal}
+\setbeamercolor{itemize item}{fg=slate}
+\setbeamercolor{itemize subitem}{fg=greymed}
+\setbeamercolor{block title}{fg=white,bg=slate}
+\setbeamercolor{block body}{fg=charcoal,bg=greyrow}
+\setbeamerfont{frametitle}{series=\bfseries}
+\setbeamertemplate{itemize item}{\raisebox{0.12em}{\textcolor{slate}{\rule{0.45em}{0.45em}}}}
+\setbeamertemplate{itemize subitem}{\textcolor{greymut}{--}}
+
+% Frame title with a slate underline rule
+\setbeamertemplate{frametitle}{%
+  \vspace{0.7em}%
+  \hspace{0.1em}{\color{charcoal}\bfseries\large\insertframetitle}\par
+  \vspace{2pt}\hspace{0.15em}{\color{slate}\rule{2.4cm}{1.4pt}}%
+  \vspace{0.1em}%
+}
+
+% Minimal footline: footer + page number
+\setbeamertemplate{footline}{%
+  \hbox to \paperwidth{%
+    \hspace{0.7cm}\color{greymut}\scriptsize Probabilistic Graphical Models $\cdot$ PASCAL VOC 2012%
+    \hfill%
+    \color{greymut}\scriptsize\insertframenumber\hspace{0.7cm}}%
+  \vspace{3pt}%
+}
+
+\renewcommand{\cap}[1]{{\color{greymut}\scriptsize #1}}
+
+\begin{document}
+
+% ============================================================ TITLE
+{%
+\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[slate] (current page.north west) rectangle ([xshift=0.32cm]current page.south west);
+\end{tikzpicture}
+\vspace{1.4cm}
+\hspace{0.4cm}\begin{minipage}{0.93\textwidth}
+{\color{charcoal}\bfseries\LARGE Comparative Analysis of Classical MRF vs\\[2pt]
+Deep Learning Hybrid Methods for Image Segmentation}\\[6pt]
+{\color{slate}\rule{4cm}{1.4pt}}\\[10pt]
+{\color{greymed}\large Classical MRF \quad$\cdot$\quad CRF--RNN hybrid \quad$\cdot$\quad U--Net \quad on PASCAL VOC 2012}\\[28pt]
+{\color{charcoal}\large Abel Adissu\,\,(GSR/7389/18)\qquad Anwar Gashaw\,\,(GSR/8817/18)}\\[8pt]
+{\color{greymed} Probabilistic Graphical Models}\\[34pt]
+{\color{greymut}\small June 2026}
+\end{minipage}
+\end{frame}
+}
+
+% ============================================================ MOTIVATION
+\begin{frame}{Motivation \& Research Question}
+\vspace{0.4cm}
+\begin{itemize}\setlength\itemsep{0.55em}
+  \item Deep learning dominates segmentation benchmarks --- but its reasoning is hard to interpret.
+  \item Classical \textbf{Markov Random Fields} model spatial dependencies \emph{explicitly} and transparently.
+  \item \textbf{Question:} when do classical PGMs stay competitive, and can a hybrid keep PGM
+        interpretability \emph{while} gaining deep-learning accuracy?
+  \item We compare three methods under one controlled protocol and measure the
+        \textbf{accuracy\,$\leftrightarrow$\,interpretability\,$\leftrightarrow$\,efficiency} trade-off.
+\end{itemize}
+\end{frame}
+
+% ============================================================ OBJECTIVES
+\begin{frame}{Objectives --- Three Approaches}
+\vspace{0.4cm}
+\begin{itemize}\setlength\itemsep{0.8em}
+  \item \textbf{Classical MRF} --- pixels as nodes; handcrafted colour/texture unaries; Potts
+        smoothness; inference by loopy \emph{belief propagation} (course Lab 2--3).
+  \item \textbf{CRF--RNN hybrid} --- CNN (ResNet-18) unary potentials refined by a differentiable
+        mean-field CRF, unrolled as a recurrent layer.
+  \item \textbf{U--Net baseline} --- encoder--decoder with skip connections; the deep-learning
+        reference point.
+\end{itemize}
+\end{frame}
+
+% ============================================================ DATASET
+\begin{frame}{Dataset \& Experimental Setup}
+\vspace{0.4cm}
+\begin{itemize}\setlength\itemsep{0.55em}
+  \item PASCAL VOC 2012 subset --- \textbf{200} train / \textbf{50} val / \textbf{50} test images.
+  \item $256\times256$ resolution, \textbf{21} semantic classes.
+  \item Identical split, image size, random seed (42) and metrics for all methods $\Rightarrow$
+        a fair, reproducible comparison.
+  \item Metrics: pixel accuracy, IoU / mean IoU, precision / recall / F1, plus training time,
+        inference time and parameter count.
+\end{itemize}
+\end{frame}
+
+% ============================================================ METHOD 1 MRF
+\begin{frame}{Method 1 --- Classical Markov Random Field}
+\begin{columns}[T]
+\begin{column}{0.6\textwidth}
+\small
+\[ E(y\mid x)=\sum_i \phi_i(y_i)+\!\!\sum_{(i,j)}\!\!\psi_{ij}(y_i,y_j),\quad
+   P(y\mid x)=\tfrac{1}{Z(x)}e^{-E(y\mid x)} \]
+\[ \psi_{ij}(y_i,y_j)=\lambda\,[\,y_i\neq y_j\,] \]
+\[ \phi_i(y_i)=\tfrac12 (z_i-\mu_{y_i})^{\!\top}\Sigma^{-1}(z_i-\mu_{y_i})-\log p(y_i) \]
+\[ m_{i\to j}(y_j)=\min_{y_i}\!\Big[\phi_i(y_i)+\psi_{ij}+\!\!\!\sum_{k\in N(i)\setminus j}\!\!\! m_{k\to i}(y_i)\Big] \]
+\vspace{0.2em}
+\begin{itemize}\small\setlength\itemsep{0.3em}
+  \item Standardised features, tied (LDA-style) covariance.
+  \item MAP by min-sum loopy belief propagation.
+\end{itemize}
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\includegraphics[width=\linewidth]{mrf_graph_grey.png}\\
+\cap{Pixels as graph nodes, 4-neighbour edges}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================ METHOD 2 CRF-RNN
+\begin{frame}{Method 2 --- CRF--RNN Hybrid}
+\begin{itemize}\small\setlength\itemsep{0.35em}
+  \item ResNet-18 backbone $\rightarrow$ per-pixel unary logits $\rightarrow$ unrolled mean-field CRF refinement.
+  \item Mean-field updates are differentiable $\Rightarrow$ the CRF becomes a trainable recurrent layer.
+\end{itemize}
+\[ Q_i(y)\propto \exp\!\Big(-\phi_i(y)-\sum_{j\neq i}\mu(y,y')\,k(f_i,f_j)\,Q_j(y')\Big) \]
+\vspace{-0.2em}
+\begin{center}
+\includegraphics[width=0.96\textwidth]{mean_field.png}\\
+\cap{Unary $\rightarrow$ mean-field iterations: spatial refinement of the CNN prediction}
+\end{center}
+\end{frame}
+
+% ============================================================ METHOD 3 UNET
+\begin{frame}{Method 3 --- U--Net Baseline}
+\vspace{0.4cm}
+\begin{itemize}\setlength\itemsep{0.6em}
+  \item Symmetric encoder--decoder: max-pooling contraction, up-sampling expansion.
+  \item Skip connections fuse high-resolution encoder features into the decoder.
+  \item Trained end-to-end with pixel-wise cross-entropy --- no explicit graphical structure.
+\end{itemize}
+\vspace{0.6em}
+\[ \mathcal{L}=-\sum_i \log p_\theta(y_i\mid x) \]
+\end{frame}
+
+% ============================================================ METRICS
+\begin{frame}{Evaluation Metrics}
+\vspace{0.4cm}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Pixel accuracy} --- global fraction of correctly labelled pixels.
+  \item \textbf{IoU / mean IoU} --- overlap per class, averaged over classes (primary quality metric).
+  \item \textbf{Precision $\cdot$ Recall $\cdot$ F1} --- class-wise false positives and negatives.
+  \item \textbf{Efficiency} --- training time, inference time, memory, parameter count.
+  \item \textbf{Significance} --- per-image paired Wilcoxon signed-rank tests with 95\% CIs.
+\end{itemize}
+\end{frame}
+
+% ============================================================ QUANTITATIVE
+\begin{frame}{Quantitative Results (test split)}
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+\vspace{0.6em}
+\renewcommand{\arraystretch}{1.45}
+\small
+\begin{tabular}{l c c c}
+\rowcolor{slate}
+{\color{white}\textbf{Method}} & {\color{white}\textbf{Pix Acc}} & {\color{white}\textbf{mIoU}} & {\color{white}\textbf{F1}}\\
+\rowcolor{greyrow} Classical MRF & 0.627 & 0.286 & 0.054\\
+U--Net & 0.735 & 0.342 & 0.057\\
+\rowcolor{greyrow} \textbf{CRF--RNN} & \textbf{0.763} & \textbf{0.438} & \textbf{0.185}\\
+\end{tabular}
+\vspace{1.0em}
+\begin{itemize}\small\setlength\itemsep{0.3em}
+  \item Clean ordering: MRF $<$ U-Net $<$ CRF-RNN.
+  \item Hybrid wins: learned unaries $+$ CRF refinement.
+\end{itemize}
+\cap{mIoU = mean per-image mean IoU}
+\end{column}
+\begin{column}{0.54\textwidth}
+\centering
+\includegraphics[width=\linewidth]{chart_accuracy.png}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================ SIGNIFICANCE
+\begin{frame}{Statistical Significance}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\centering
+\includegraphics[width=\linewidth]{chart_perimage_miou.png}
+\end{column}
+\begin{column}{0.45\textwidth}
+\vspace{0.8em}
+\small Paired Wilcoxon signed-rank tests on per-image mIoU:
+\begin{itemize}\small\setlength\itemsep{0.4em}
+  \item MRF vs CRF--RNN: \ $p = 1.6\times10^{-10}$
+  \item MRF vs U--Net: \ $p = 2.3\times10^{-7}$
+  \item CRF--RNN vs U--Net: \ $p = 5.6\times10^{-5}$
+\end{itemize}
+\vspace{0.3em}
+\small All pairwise differences are statistically significant. The ordering
+MRF $<$ U-Net $<$ CRF-RNN is real, not noise.
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================ QUALITATIVE
+\begin{frame}{Qualitative Results}
+\vspace{-0.1em}
+\vspace{0.1cm}
+\begin{center}
+\includegraphics[width=0.62\textwidth]{cmp_row_0.png}\\[2pt]
+\includegraphics[width=0.62\textwidth]{cmp_row_1.png}\\[2pt]
+\includegraphics[width=0.62\textwidth]{cmp_row_2.png}
+\end{center}
+\end{frame}
+
+% ============================================================ INTERNALS
+\begin{frame}{Inference Internals}
+\vspace{-0.2em}
+\begin{columns}[c]
+\begin{column}{0.33\textwidth}\centering
+\includegraphics[width=0.82\linewidth]{cm_mrf.png}\\\cap{MRF}\end{column}
+\begin{column}{0.33\textwidth}\centering
+\includegraphics[width=0.82\linewidth]{cm_unet.png}\\\cap{U--Net}\end{column}
+\begin{column}{0.33\textwidth}\centering
+\includegraphics[width=0.82\linewidth]{cm_crf.png}\\\cap{CRF--RNN}\end{column}
+\end{columns}
+\begin{center}
+\includegraphics[width=0.42\textwidth]{bp_residuals_grey.png}\\
+\cap{Recall-normalised confusion matrices above; loopy BP converges as messages stabilise}
+\end{center}
+\end{frame}
+
+% ============================================================ PGMPY
+\begin{frame}{pgmpy: Factor Operations \& Belief Propagation (Lab 2--3)}
+\vspace{0.4cm}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item Built genuine pgmpy \texttt{DiscreteFactor}s (unary $+$ Potts pairwise) on an image patch.
+  \item Factor \textbf{product} $\rightarrow$ \textbf{marginalize} $\rightarrow$ \textbf{normalize}
+        over an edge $\rightarrow$ argmax $=$ \emph{aeroplane}.
+  \item Ran pgmpy \texttt{BeliefPropagation} MAP (exact junction-tree on top-$K$ classes).
+  \item pgmpy MAP \textbf{exactly matches} our own loopy-BP implementation: \ \textbf{agree = True}.
+  \item[$\Rightarrow$] Directly demonstrates the course factor-algebra and belief-propagation material.
+\end{itemize}
+\end{frame}
+
+% ============================================================ INTERPRETABILITY
+\begin{frame}{Interpretability vs Accuracy Trade-off}
+\vspace{0.4em}
+\vspace{0.3em}
+\begin{columns}[T]
+\begin{column}{0.32\textwidth}\centering\interpcard{Classical MRF}{High}{Unary colour/texture likelihoods with explicit Potts smoothness over a local pixel graph.}\end{column}
+\begin{column}{0.32\textwidth}\centering\interpcard{CRF--RNN}{Medium}{Learned CNN unaries, but the mean-field refinement stays inspectable.}\end{column}
+\begin{column}{0.32\textwidth}\centering\interpcard{U--Net}{Lower}{Features and spatial reasoning are implicit in the convolution filters.}\end{column}
+\end{columns}
+\vspace{1.0em}
+
+\begin{center}{\color{greymed}\small MRF is fully interpretable but weakest; U-Net is strong but opaque;
+CRF-RNN keeps graphical-model refinement \emph{and} achieves the best accuracy.}\end{center}
+\end{frame}
+
+% ============================================================ CONCLUSIONS
+\begin{frame}{Conclusions \& Live Demo}
+\vspace{0.3cm}
+\begin{itemize}\setlength\itemsep{0.55em}
+  \item Classical MRF stays interpretable and beats the trivial baseline, but handcrafted
+        features limit semantic accuracy.
+  \item The \textbf{CRF--RNN hybrid achieves the best accuracy} by uniting learned unaries with
+        graphical-model refinement --- interpretability and performance need not be exclusive.
+  \item Future work: pretrained encoders for all methods, dense-CRF pairwise kernels, larger
+        splits, boundary F-score.
+\end{itemize}
+\vspace{0.5em}
+\begin{beamercolorbox}[wd=\textwidth,sep=8pt,rounded=false]{block body}
+\centering\large Live demo:\quad \texttt{streamlit run project/app.py}
+\end{beamercolorbox}
+\vspace{0.5em}
+\begin{center}{\color{greymut} Thank you.}\end{center}
+\end{frame}
+
+\end{document}
