@@ -1,4 +1,26 @@
-# Comparative Analysis of Classical MRF vs Deep Learning Hybrid Methods for Image Segmentation
+<p align="center">
+  <img src=".github/assets/banner.png" alt="MRF vs CRF-RNN vs U-Net" width="100%"/>
+</p>
+
+<h1 align="center">MRF vs CRF-RNN vs U-Net</h1>
+
+<p align="center"><i>A controlled comparison of classical and deep hybrid models for semantic segmentation</i></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"/>
+  <img src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white" alt="PyTorch"/>
+  <img src="https://img.shields.io/badge/pgmpy-7c3aed?style=for-the-badge" alt="pgmpy"/>
+  <img src="https://img.shields.io/badge/Dataset-PASCAL_VOC_2012-db2777?style=for-the-badge" alt="Dataset"/>
+  <img src="https://img.shields.io/badge/License-MIT-16a34a?style=for-the-badge" alt="License"/>
+</p>
+
+<p align="center">
+  <a href="#research-claim"><b>Research claim</b></a> · <a href="#setup"><b>Setup</b></a> · <a href="#metrics"><b>Metrics</b></a> · <a href="https://my-portfolio-main-anwar.vercel.app"><b>Author</b></a>
+</p>
+
+---
+
+## Comparative Analysis of Classical MRF vs Deep Learning Hybrid Methods for Image Segmentation
 
 This research project compares three semantic segmentation approaches on a controlled PASCAL VOC 2012 subset:
 
@@ -156,3 +178,18 @@ This keeps the project faithful to MRF theory while remaining practical for demo
 
 Use `200/50/50` for the first reproducible defense demo. Then, if compute time allows, rerun with more training images or the data-efficiency script. The small subset is enough to demonstrate the research trade-off, but it is not enough to claim benchmark-level deep learning performance.
 
+---
+
+## 👤 Author
+
+**Anwar Gashaw Yimam**: AI Engineer & Full-Stack Developer · MSc in Artificial Intelligence, Addis Ababa University
+
+<p>
+  <a href="https://my-portfolio-main-anwar.vercel.app"><img src="https://img.shields.io/badge/Portfolio-0f766e?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"/></a>
+  <a href="https://www.linkedin.com/in/anwar-gashaw-yimam-518335260/"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"/></a>
+  <a href="https://github.com/reyan2541"><img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"/></a>
+</p>
+
+## 📄 License
+
+Released under the [MIT License](LICENSE). If this project helped you, consider giving it a ⭐.
